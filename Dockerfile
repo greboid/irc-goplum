@@ -15,7 +15,7 @@ RUN RUSTFLAGS='-C target-feature=+crt-static' cargo build --release --locked
 
 FROM ghcr.io/greboid/dockerbase/nonroot:1.20261105.0
 
-COPY --from=builder /app/main /usr/libexec/irc-goplum.real
+COPY --from=builder /app/main /usr/libexec/secret-env/irc-goplum
 COPY --from=secret-env /src/target/release/secret-env /irc-goplum
 COPY secret-env.conf /etc/secret-env/irc-goplum.conf
 CMD ["/irc-goplum"]
