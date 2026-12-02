@@ -23,7 +23,7 @@ jobs:
       - uses: actions/toolkit/git-checkout@master
       - uses: actions/toolkit/docker-login@master
         with:
-          audience: u:1:11f3814f-8958-42ea-93e0-f7452f88c931
+          audience: u:1:52a7a0e8-e969-4e32-8f88-85e495b5cee5
           ghcr: ${{ secrets.GHCR_TOKEN }}
       - uses: actions/toolkit/docker-push@master
         with:
