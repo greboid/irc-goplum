@@ -4,14 +4,15 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/csmith/envflag/v2"
+	"github.com/csmith/slogflags"
 	"github.com/greboid/irc-bot/v5/plugins"
 	"github.com/greboid/irc-bot/v5/rpc"
-	"github.com/greboid/irc/v4/logger"
-	"github.com/kouhin/envflag"
-	"go.uber.org/zap"
 )
 
 var (
@@ -21,30 +22,25 @@ var (
 	Channel       = flag.String("channel", "", "Channel to send messages to")
 	Secret        = flag.String("secret", "", "Secret for masking url")
 	MessagePrefix = flag.String("message-prefix", "", "Prefix to add to the start of each message")
-	Debug         = flag.Bool("debug", false, "Show debugging info")
-	log           *zap.SugaredLogger
 	helper        *plugins.PluginHelper
 )
 
 func main() {
-	log = logger.CreateLogger(*Debug)
-	err := envflag.Parse()
-	if err != nil {
-		log.Fatalf("Unable to load config: %s", err.Error())
-		return
-	}
-	log.Infof("Creating goplum RPC Client")
+	envflag.Parse()
+	slogflags.Logger(slogflags.WithSetDefault(true))
+	slog.Info("Creating goplum RPC client")
+	var err error
 	helper, err = plugins.NewHelper(fmt.Sprintf("%s:%d", *RPCHost, uint16(*RPCPort)), *RPCToken)
 	if err != nil {
-		log.Fatalf("Unable to create plugin helper: %s", err.Error())
-		return
+		slog.Error("Unable to create plugin helper", "error", err)
+		os.Exit(1)
 	}
 	err = helper.RegisterWebhook("goplum", handleGoPlum)
 	if err != nil {
-		log.Fatalf("Unable to register webhook: %s", err.Error())
-		return
+		slog.Error("Unable to register webhook", "error", err)
+		os.Exit(1)
 	}
-	log.Infof("exiting")
+	slog.Info("Exiting")
 }
 
 func handleGoPlum(request *rpc.HttpRequest) *rpc.HttpResponse {
@@ -55,15 +51,15 @@ func handleGoPlum(request *rpc.HttpRequest) *rpc.HttpResponse {
 		}
 	}
 	go func() {
-		log.Infof("Received goplum notification")
+		slog.Info("Received goplum notification")
 		data := GoPlumHook{}
 		err := json.Unmarshal(request.Body, &data)
 		if err != nil {
-			log.Errorf("Unable to handle webhook: %s", err.Error())
+			slog.Error("Unable to handle webhook", "error", err)
 			return
 		}
 		if len(data.Text) == 0 {
-			log.Debugf("Invalid webhook received")
+			slog.Debug("Invalid webhook received")
 			return
 		}
 		message := fmt.Sprintf("Monitoring: %s", data.Text)
@@ -72,7 +68,7 @@ func handleGoPlum(request *rpc.HttpRequest) *rpc.HttpResponse {
 		}
 		err = helper.SendChannelMessage(*Channel, message)
 		if err != nil {
-			log.Debugf("Error sending channel message: %s", err.Error())
+			slog.Error("Error sending channel message", "error", err)
 		}
 	}()
 	return &rpc.HttpResponse{
